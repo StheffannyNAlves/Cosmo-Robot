@@ -150,7 +150,7 @@ O driver SSD1306 utiliza um framebuffer de 1.024 bytes, envio em lotes de até 1
 
 Durante a integração, as primeiras tentativas de inicialização retornaram erros de entrada/saída (`EIO`) e ausência de resposta no endereço (`ENXIO` no teste com I²C por software). Foram investigados o Device Tree, a associação dos GPIOs, o controlador de hardware, o driver em C e a comunicação independente da aplicação.
 
-A equipe identificou três problemas físicos sucessivos:
+Durante os testes de bancada, foram identificados três problemas físicos sucessivos:
 
 | Problema | Evidência / correção |
 | --- | --- |
