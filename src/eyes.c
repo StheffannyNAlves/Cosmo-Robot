@@ -17,7 +17,6 @@ static void desenhar_um_olho(int x, int y, emocao_t emocao, bool direito) {
         /* Pupila escura e reflexo luminoso para um olhar alegre. */
         ret(x + 11, y + 7, 13, 13, false);
         ret(x + 13, y + 9, 5, 5, true);
-        /* Sobrancelha levemente erguida. */
         ret(x + 8, y - 4, 19, 2, true);
     } else if (emocao == SURPRESO) {
         ret(x + 6, y - 2, 23, 29, true);
@@ -58,23 +57,20 @@ void desenhar_olhos(int x, int y, int altura, emocao_t emocao) {
     int deslocamento_y = (OLHO_ALTURA - altura) / 2;
     int yy = y + deslocamento_y;
     int xx = x + OLHO_LARGURA + OLHO_ESPACO;
-    int topo = yy - MARGEM_SOBRANCELHA;
-    int base = yy + ALTURA_SOBRANCELHA;
 
     ssd1306_limpar();
-    /* No meio da piscada todas as expressoes se tornam linhas curtas. */
     if (altura < OLHO_ALTURA) {
         ret(x, yy, OLHO_LARGURA, altura, true);
         ret(xx, yy, OLHO_LARGURA, altura, true);
     } else {
+        int topo = yy - MARGEM_SOBRANCELHA;
+        int base = yy + ALTURA_SOBRANCELHA;
         desenhar_um_olho(x, yy, emocao, false);
         desenhar_um_olho(xx, yy, emocao, true);
         if (emocao == BRAVO) {
-            /* Corta a parte superior interna dos olhos: sobrancelhas fechadas. */
             tri(x + OLHO_LARGURA + 2, topo, x, topo, x + OLHO_LARGURA + 2, base, false);
             tri(xx - 2, topo, xx + OLHO_LARGURA, topo, xx - 2, base, false);
         } else if (emocao == TRISTE) {
-            /* Corta a parte superior externa: sobrancelhas caidas. */
             tri(x - 2, topo, x + OLHO_LARGURA, topo, x - 2, base, false);
             tri(xx + OLHO_LARGURA + 2, topo, xx, topo, xx + OLHO_LARGURA + 2, base, false);
         } else if (emocao == CONFUSO) {
@@ -85,7 +81,7 @@ void desenhar_olhos(int x, int y, int altura, emocao_t emocao) {
 }
 
 /* Compatibilidade com as funcoes antigas do Cosmo, que nao sao usadas
- * pelo scheduler da aplicacao com microfone. */
+ * pelo scheduler da aplicacao com microfone */
 void piscar(int x, int y, emocao_t emocao) {
     for (int h = OLHO_ALTURA - PISCAR_PASSO; h >= PISCAR_MIN; h -= PISCAR_PASSO) {
         desenhar_olhos(x, y, h, emocao);
