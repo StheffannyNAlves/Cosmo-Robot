@@ -1,0 +1,244 @@
+
+name: Linux CI
+
+on:
+  push:
+    branches:
+      - linux
+      - "feat/**"
+      - "fix/**"
+      - "perf/**"
+
+  pull_request:
+    branches:
+      - linux
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Linux / ${{ matrix.compiler }}
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+
+    env:
+      CC: ${{ matrix.compiler }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compiler information
+        run: $CC --version
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS="-Werror"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run integration tests
+        run: |
+          ctest --test-dir build \
+            --output-on-failure \
+            --no-tests=error
+    
+  sanitizers:
+    name: Linux / ASan + UBSan
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    env:
+      CC: clang
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure instrumented build
+        run: |
+          cmake -S . -B build-sanitizers \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DENABLE_SANITIZERS=ON \
+            -DCMAKE_C_FLAGS="-Werror"
+
+      - name: Build
+        run: cmake --build build-sanitizers --parallel
+
+      - name: Run instrumented tests
+        run: |
+          ctest --test-dir build-sanitizers \
+            --output-on-failure \
+            --no-tests=error
+    
+  coverage:
+    name: Linux / Code Coverage
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    env:
+      CC: gcc
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install coverage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcovr
+
+      - name: Configure coverage build
+        run: |
+          cmake -S . -B build-coverage \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DENABLE_COVERAGE=ON \
+            -DENABLE_SANITIZERS=OFF \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS="-Werror"
+
+      - name: Build
+        run: cmake --build build-coverage --parallel
+
+      - name: Run integration tests
+        run: |
+          ctest --test-dir build-coverage \
+            --output-on-failure \
+            --no-tests=error \
+            --output-junit test-results.xml
+
+      - name: Generate coverage report
+        run: |
+          mkdir -p build-coverage/report
+
+          gcovr -r . build-coverage \
+            --filter 'src/ipc\.c$' \
+            --gcov-executable "$(gcc -print-prog-name=gcov)" \
+            --html-details build-coverage/report/index.html \
+            --print-summary \
+            --fail-under-line 95 \
+            --fail-under-branch 85
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ipc-quality-reports
+          path: |
+            build-coverage/report/
+            build-coverage/test-results.xml
+          retention-days: 30
+          if-no-files-found: error
+    
+  static-analysis:
+    name: Linux / Static Analysis
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+
+      - name: Analyzer information
+        run: cppcheck --version
+
+      - name: Run static analysis
+        run: |
+          cppcheck \
+            --enable=warning,style,performance,portability \
+            --std=c11 \
+            --platform=unix32 \
+            -Iinclude \
+            --suppress=missingIncludeSystem \
+            --error-exitcode=1 \
+            src/
+  
+  armv6-cross-compilation:
+    name: Linux / ARMv6 Objects
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-arm-linux-gnueabihf \
+            binutils-arm-linux-gnueabihf \
+            libc6-dev-armhf-cross
+
+      - name: Configure ARMv6 build
+        run: |
+          cmake -S . -B build-armv6 \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/armv6-linux.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCOMPILE_ONLY=ON \
+            -DBUILD_TESTING=OFF
+
+      - name: Compile ARMv6 objects
+        run: |
+          cmake --build build-armv6 --parallel --verbose
+
+      - name: Validate ELF architecture
+        shell: bash
+        run: |
+          shopt -s nullglob
+          objects=(build-armv6/CMakeFiles/cosmo_linux.dir/src/*.o)
+
+          test "${#objects[@]}" -gt 0
+
+          for obj in "${objects[@]}"; do
+            echo "Validating $obj"
+
+            attributes=$(arm-linux-gnueabihf-readelf -A "$obj")
+
+            echo "$attributes"
+
+            grep -q 'Tag_CPU_arch: v6KZ$' <<< "$attributes"
+            grep -q 'Tag_FP_arch: VFPv2$' <<< "$attributes"
+            grep -q 'Tag_ABI_VFP_args: VFP registers$' <<< "$attributes"
+          done
+
+      - name: Report object sizes
+        run: |
+          arm-linux-gnueabihf-size \
+            build-armv6/CMakeFiles/cosmo_linux.dir/src/*.o
+
+
+

@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-// Via comando
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -10,7 +10,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <errno.h>
-
+#include "ipc.h"
 #include "eyes.h"
 #include "ssd1306.h"
 
@@ -275,6 +275,28 @@ static void process_command(const char *cmd)
     reaction_until = now + 1200u;
 }
 
+static bool receive_ipc_commands(int fd)
+{
+    char buffer[IPC_MAX_MESSAGE + 1];
+
+    int result = ipc_receive(
+        fd,
+        buffer,
+        sizeof(buffer)
+    );
+
+    if (result > 0) {
+        process_command(buffer);
+    } else if (result == -2) {
+        fprintf(stderr, "Mensagem IPC invalida\n");
+    } else if (result == -1) {
+        perror("ipc_receive");
+        return false;
+    }
+
+    return true;
+}
+
 
 static void receive_commands(void)
 {
@@ -360,10 +382,27 @@ int main(void)
 
     srand(42);
 
-    if (!ssd1306_init()) {
-        fprintf(stderr, "Falha ao inicializar SSD1306\n");
-        return EXIT_FAILURE;
-    }
+    int ipc_fd = -1;
+    int exit_status = EXIT_SUCCESS;
+
+    const char *ipc_path = getenv("COSMO_IPC_PATH");
+
+    if (ipc_path != NULL) {
+        ipc_fd = ipc_init(ipc_path);
+
+        if (ipc_fd == -1) {
+            perror("ipc_init");
+            return EXIT_FAILURE;
+        }
+
+        printf("IPC ativo: %s\n", ipc_path);}
+
+   if (!ssd1306_init()) {
+    fprintf(stderr, "Falha ao inicializar SSD1306\n");
+
+    ipc_close(ipc_fd, ipc_path);
+
+    return EXIT_FAILURE;}
 
     printf("Cosmo Linux inicializado.\n");
     printf("Digite E:FELIZ ou A:PISCAR, por exemplo.\n");
@@ -376,18 +415,26 @@ int main(void)
 
         receive_commands();
 
+        if (ipc_fd >= 0) {
+            if (!receive_ipc_commands(ipc_fd)) {
+                exit_status = EXIT_FAILURE;
+                break;
+            }
+        }
+
         uint64_t now = now_ms();
 
         if (reaction_active && now >= reaction_until) {
 
             reaction_active = false;
             emotion = NORMAL;
-
             reset_pose();
             next_action = now + 1000u;
 
             draw();
         }
+
+
 
         animate(now_ms());
 
@@ -397,8 +444,8 @@ int main(void)
     ssd1306_limpar();
     ssd1306_atualizar();
     ssd1306_close();
-
+    ipc_close(ipc_fd, ipc_path);
     printf("\nCosmo encerrado.\n");
 
-    return EXIT_SUCCESS;
+    return exit_status;
 }
