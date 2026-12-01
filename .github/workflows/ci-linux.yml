@@ -182,6 +182,63 @@ jobs:
             --suppress=missingIncludeSystem \
             --error-exitcode=1 \
             src/
+  
+  armv6-cross-compilation:
+    name: Linux / ARMv6 Objects
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-arm-linux-gnueabihf \
+            binutils-arm-linux-gnueabihf \
+            libc6-dev-armhf-cross
+
+      - name: Configure ARMv6 build
+        run: |
+          cmake -S . -B build-armv6 \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/armv6-linux.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCOMPILE_ONLY=ON \
+            -DBUILD_TESTING=OFF
+
+      - name: Compile ARMv6 objects
+        run: |
+          cmake --build build-armv6 --parallel --verbose
+
+      - name: Validate ELF architecture
+        shell: bash
+        run: |
+          shopt -s nullglob
+          objects=(build-armv6/CMakeFiles/cosmo_linux.dir/src/*.o)
+
+          test "${#objects[@]}" -gt 0
+
+          for obj in "${objects[@]}"; do
+            echo "Validating $obj"
+
+            attributes=$(arm-linux-gnueabihf-readelf -A "$obj")
+
+            echo "$attributes"
+
+            grep -q 'Tag_CPU_arch: v6KZ$' <<< "$attributes"
+            grep -q 'Tag_FP_arch: VFPv2$' <<< "$attributes"
+            grep -q 'Tag_ABI_VFP_args: VFP registers$' <<< "$attributes"
+          done
+
+      - name: Report object sizes
+        run: |
+          arm-linux-gnueabihf-size \
+            build-armv6/CMakeFiles/cosmo_linux.dir/src/*.o
 
 
 
