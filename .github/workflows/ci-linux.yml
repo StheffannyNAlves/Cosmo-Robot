@@ -1,0 +1,57 @@
+
+name: Linux CI
+
+on:
+  push:
+    branches:
+      - linux
+      - "feat/**"
+      - "fix/**"
+      - "perf/**"
+
+  pull_request:
+    branches:
+      - linux
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Linux / ${{ matrix.compiler }}
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+
+    env:
+      CC: ${{ matrix.compiler }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compiler information
+        run: $CC --version
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS="-Werror"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run integration tests
+        run: |
+          ctest --test-dir build \
+            --output-on-failure \
+            --no-tests=error
