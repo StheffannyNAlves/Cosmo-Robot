@@ -27,3 +27,62 @@ target_compile_options(cosmo_linux PRIVATE
     -Wextra
     -Wpedantic
 )
+
+include(CTest)
+
+if(BUILD_TESTING)
+
+    add_executable(test_ipc
+        tests/integration/test_ipc.c
+        src/ipc.c
+    )
+
+    target_include_directories(test_ipc PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_compile_options(test_ipc PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    set(IPC_TESTS
+        initialization
+        null_path
+        empty_path
+        long_path
+        address_in_use
+        no_data
+        valid_message
+        empty_message
+        maximum_message
+        oversized_message
+        embedded_null
+        small_buffer
+        message_boundaries
+        resource_cleanup
+        socket_restart
+    )
+
+    set(TEST_ID 0)
+
+    foreach(TEST_NAME IN LISTS IPC_TESTS)
+
+        math(EXPR TEST_ID "${TEST_ID} + 1")
+
+        add_test(
+            NAME ipc_${TEST_NAME}
+            COMMAND test_ipc ${TEST_ID}
+        )
+
+        set_tests_properties(
+            ipc_${TEST_NAME}
+            PROPERTIES
+                TIMEOUT 5
+                LABELS "ipc;integration"
+        )
+
+    endforeach()
+
+endif()
