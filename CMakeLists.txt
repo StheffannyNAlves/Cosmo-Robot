@@ -11,6 +11,7 @@ add_executable(cosmo_linux
     src/main.c
     src/ssd1306.c
     src/eyes.c
+    src/ipc.c
 )
 
 target_include_directories(cosmo_linux PRIVATE
