@@ -55,13 +55,24 @@ if(ENABLE_COVERAGE)
     add_link_options(--coverage)
 
 endif()
+option(
+    COMPILE_ONLY
+    "Compile objects without linking an executable"
+    OFF
+)
 
-add_executable(cosmo_linux
+set(COSMO_SOURCES
     src/main.c
     src/ssd1306.c
     src/eyes.c
     src/ipc.c
 )
+
+if(COMPILE_ONLY)
+    add_library(cosmo_linux OBJECT ${COSMO_SOURCES})
+else()
+    add_executable(cosmo_linux ${COSMO_SOURCES})
+endif()
 
 target_include_directories(cosmo_linux PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -76,7 +87,9 @@ target_compile_options(cosmo_linux PRIVATE
     -Wextra
     -Wpedantic
 )
-
+if(COMPILE_ONLY)
+    return()
+endif()
 include(CTest)
 
 if(BUILD_TESTING)
