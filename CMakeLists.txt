@@ -32,6 +32,29 @@ if(ENABLE_SANITIZERS)
         )
     endif()
 endif()
+option(
+    ENABLE_COVERAGE
+    "Enable GCC code coverage instrumentation"
+    OFF
+)
+
+if(ENABLE_COVERAGE)
+
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR
+            "Coverage requires GCC"
+        )
+    endif()
+
+    add_compile_options(
+        --coverage
+        -O0
+        -g
+    )
+
+    add_link_options(--coverage)
+
+endif()
 
 add_executable(cosmo_linux
     src/main.c
@@ -89,6 +112,13 @@ if(BUILD_TESTING)
         message_boundaries
         resource_cleanup
         socket_restart
+        invalid_descriptor
+        null_buffer
+        invalid_capacity
+        non_socket_descriptor
+        invalid_close
+        protocol_limit
+        close_without_path
     )
 
     set(TEST_ID 0)

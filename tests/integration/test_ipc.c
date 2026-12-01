@@ -23,25 +23,14 @@
         }                                             \
     } while (0)
 
-static ssize_t send_message(
-    int fd,
-    const char *path,
-    const void *data,
-    size_t size)
+static ssize_t send_message( int fd, const char *path,const void *data,size_t size)
 {
     struct sockaddr_un addr = {0};
 
     addr.sun_family = AF_UNIX;
     strcpy(addr.sun_path, path);
 
-    return sendto(
-        fd,
-        data,
-        size,
-        0,
-        (const struct sockaddr *)&addr,
-        sizeof(addr)
-    );
+    return sendto(fd,data,size,0,(const struct sockaddr *)&addr,sizeof(addr) );
 }
 
 int main(int argc, char *argv[])
@@ -72,11 +61,7 @@ int main(int argc, char *argv[])
     server = ipc_init(path);
     CHECK(server >= 0);
 
-    client = socket(
-        AF_UNIX,
-        SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC,
-        0
-    );
+    client = socket( AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 
     CHECK(client >= 0);
 
@@ -131,34 +116,24 @@ int main(int argc, char *argv[])
         }
 
         case 6:
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == 0);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == 0);
             break;
 
         case 7: {
             const char *msg = "E:FELIZ";
 
-            CHECK(send_message(
-                client, path, msg, strlen(msg)
-            ) == 7);
+            CHECK(send_message( client, path, msg, strlen(msg)) == 7);
 
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == 7);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer) ) == 7);
 
             CHECK(strcmp(buffer, msg) == 0);
             break;
         }
 
         case 8:
-            CHECK(send_message(
-                client, path, "", 0
-            ) == 0);
+            CHECK(send_message(client, path, "", 0) == 0);
 
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == -2);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == -2);
             break;
 
         case 9: {
@@ -166,17 +141,11 @@ int main(int argc, char *argv[])
 
             memset(msg, 'A', sizeof(msg));
 
-            CHECK(send_message(
-                client, path, msg, sizeof(msg)
-            ) == IPC_MAX_MESSAGE);
+            CHECK(send_message(client, path, msg, sizeof(msg)) == IPC_MAX_MESSAGE);
 
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == IPC_MAX_MESSAGE);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == IPC_MAX_MESSAGE);
 
-            CHECK(memcmp(
-                buffer, msg, sizeof(msg)
-            ) == 0);
+            CHECK(memcmp(buffer, msg, sizeof(msg)) == 0);
 
             CHECK(buffer[IPC_MAX_MESSAGE] == '\0');
             break;
@@ -184,71 +153,34 @@ int main(int argc, char *argv[])
 
         case 10: {
             char msg[IPC_MAX_MESSAGE + 1];
-
             memset(msg, 'X', sizeof(msg));
-
-            CHECK(send_message(
-                client, path, msg, sizeof(msg)
-            ) == IPC_MAX_MESSAGE + 1);
-
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == -2);
+            CHECK(send_message(client, path, msg, sizeof(msg)) == IPC_MAX_MESSAGE + 1);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == -2);
             break;
         }
 
         case 11: {
             const char msg[] = "E:FELIZ\0TESTE";
-
-            CHECK(send_message(
-                client, path, msg, sizeof(msg) - 1
-            ) == (ssize_t)(sizeof(msg) - 1));
-
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == -2);
+            CHECK(send_message( client, path, msg, sizeof(msg) - 1) == (ssize_t)(sizeof(msg) - 1));
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == -2);
             break;
         }
 
         case 12: {
             char small_buffer[4];
-
-            CHECK(send_message(
-                client, path, "E:FELIZ", 7
-            ) == 7);
-
-            CHECK(ipc_receive(
-                server,
-                small_buffer,
-                sizeof(small_buffer)
-            ) == -2);
+            CHECK(send_message(client, path, "E:FELIZ", 7) == 7);
+            CHECK(ipc_receive(server,small_buffer,sizeof(small_buffer)) == -2);
             break;
         }
 
         case 13:
-            CHECK(send_message(
-                client, path, "E:FELIZ", 7
-            ) == 7);
-
-            CHECK(send_message(
-                client, path, "A:PISCAR", 8
-            ) == 8);
-
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == 7);
-
+            CHECK(send_message(client, path, "E:FELIZ", 7) == 7);
+            CHECK(send_message(client, path, "A:PISCAR", 8) == 8);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == 7);
             CHECK(strcmp(buffer, "E:FELIZ") == 0);
-
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == 8);
-
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == 8);
             CHECK(strcmp(buffer, "A:PISCAR") == 0);
-
-            CHECK(ipc_receive(
-                server, buffer, sizeof(buffer)
-            ) == 0);
+            CHECK(ipc_receive(server, buffer, sizeof(buffer)) == 0);
             break;
 
         case 14: {
@@ -271,6 +203,77 @@ int main(int argc, char *argv[])
 
             server = ipc_init(path);
             CHECK(server >= 0);
+            break;
+        
+        case 16:
+            CHECK(ipc_receive(-1, buffer, sizeof(buffer)) == -1);
+
+            CHECK(errno == EINVAL);
+            break;
+
+        case 17:
+            CHECK(ipc_receive(server, NULL, sizeof(buffer)) == -1);
+
+            CHECK(errno == EINVAL);
+            break;
+
+        case 18:
+            CHECK(ipc_receive(server, buffer, 0) == -1);
+
+            CHECK(errno == EINVAL);
+
+            CHECK(ipc_receive(server, buffer, 1) == -1);
+
+            CHECK(errno == EINVAL);
+            break;
+
+        case 19: {
+            int invalid_socket = open( "/dev/null", O_RDONLY);
+
+            CHECK(invalid_socket >= 0);
+
+            int result = ipc_receive(invalid_socket, buffer,sizeof(buffer));
+
+            int saved_errno = errno;
+
+            close(invalid_socket);
+
+            CHECK(result == -1);
+            CHECK(saved_errno == ENOTSOCK);
+            break;
+        }
+
+        case 20:
+            ipc_close(-1, path);
+
+            CHECK(lstat(path, &info) == 0);
+            CHECK(S_ISSOCK(info.st_mode));
+            CHECK(fcntl(server, F_GETFD) >= 0);
+            break;
+
+        case 21: {
+            char msg[IPC_MAX_MESSAGE + 1];
+            char large_buffer[IPC_MAX_MESSAGE + 2];
+
+            memset(msg, 'X', sizeof(msg));
+
+            CHECK(send_message(client, path, msg, sizeof(msg) ) == (ssize_t)sizeof(msg));
+
+            CHECK(ipc_receive(
+                server,
+                large_buffer,
+                sizeof(large_buffer)
+            ) == -2);
+
+            break;
+        }
+
+        case 22:
+            ipc_close(server, NULL);
+            server = -1;
+
+            CHECK(lstat(path, &info) == 0);
+            CHECK(unlink(path) == 0);
             break;
 
         default:
