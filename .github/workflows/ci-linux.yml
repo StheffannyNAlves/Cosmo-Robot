@@ -151,5 +151,37 @@ jobs:
             build-coverage/test-results.xml
           retention-days: 30
           if-no-files-found: error
+    
+  static-analysis:
+    name: Linux / Static Analysis
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+
+      - name: Analyzer information
+        run: cppcheck --version
+
+      - name: Run static analysis
+        run: |
+          cppcheck \
+            --enable=warning,style,performance,portability \
+            --std=c11 \
+            --platform=unix32 \
+            -Iinclude \
+            --suppress=missingIncludeSystem \
+            --error-exitcode=1 \
+            src/
+
 
 
