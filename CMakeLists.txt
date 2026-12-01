@@ -6,6 +6,32 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+option(
+    ENABLE_SANITIZERS
+    "Enable runtime memory and undefined behavior checks"
+    OFF
+)
+
+if(ENABLE_SANITIZERS)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+
+        add_compile_options(
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+            -fno-sanitize-recover=all
+            -g
+        )
+
+        add_link_options(
+            -fsanitize=address,undefined
+        )
+
+    else()
+        message(FATAL_ERROR
+            "Compiler does not support configured sanitizers"
+        )
+    endif()
+endif()
 
 add_executable(cosmo_linux
     src/main.c
