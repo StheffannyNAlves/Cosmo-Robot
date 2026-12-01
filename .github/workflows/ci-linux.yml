@@ -89,4 +89,67 @@ jobs:
           ctest --test-dir build-sanitizers \
             --output-on-failure \
             --no-tests=error
+    
+  coverage:
+    name: Linux / Code Coverage
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    env:
+      CC: gcc
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install coverage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcovr
+
+      - name: Configure coverage build
+        run: |
+          cmake -S . -B build-coverage \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DENABLE_COVERAGE=ON \
+            -DENABLE_SANITIZERS=OFF \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS="-Werror"
+
+      - name: Build
+        run: cmake --build build-coverage --parallel
+
+      - name: Run integration tests
+        run: |
+          ctest --test-dir build-coverage \
+            --output-on-failure \
+            --no-tests=error \
+            --output-junit test-results.xml
+
+      - name: Generate coverage report
+        run: |
+          mkdir -p build-coverage/report
+
+          gcovr -r . build-coverage \
+            --filter 'src/ipc\.c$' \
+            --gcov-executable "$(gcc -print-prog-name=gcov)" \
+            --html-details build-coverage/report/index.html \
+            --print-summary \
+            --fail-under-line 95 \
+            --fail-under-branch 85
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipc-quality-reports
+          path: |
+            build-coverage/report/
+            build-coverage/test-results.xml
+          retention-days: 30
+          if-no-files-found: error
+
 
