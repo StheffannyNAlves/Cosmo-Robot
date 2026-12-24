@@ -1,107 +1,144 @@
-# Cosmo Robot — Raspberry Pi Zero W
+# Cosmo Robot (Raspberry Pi Zero W)
 
-Versão Linux do Cosmo Robot, projeto da IEEE RAS UEFS. Esta branch registra a migração gradual da lógica originalmente desenvolvida para o RP2040 para a Raspberry Pi Zero W (BCM2835, ARMv6), utilizando C e as interfaces de dispositivos do Linux.
+**Fork de trabalho experimental (`StheffannyNAlves/Cosmo-Robot`)** da versão Linux do Cosmo Robot, projeto da IEEE Robotics and Automation Society (RAS) da Universidade Estadual de Feira de Santana (UEFS). As alterações desenvolvidas neste fork só são promovidas ao repositório institucional (`IEEE-RAS/Cosmo-Robot`) após validação física no hardware.
 
-## Estado atual — 27/11/2026
+O Cosmo é um robô móvel de mesa interativo e progressivamente autônomo vinculado ao IEEE RAS/UEFS, inspirado funcionalmente no **Anki Cozmo** e com referência física e estrutural no **Cozmars v2 / SMARS** (Thingiverse `4910801`; cubo companheiro `4657653`). Trata-se de três projetos distintos: o Anki Cozmo é a inspiração de produto e experiência, o Cozmars é uma referência aberta de construção física e o Cosmo é uma implementação própria voltada a integrar expressão, percepção, interação, mobilidade e processamento embarcado. A base validada neste repositório concentra-se atualmente no controlador de expressões faciais, nas animações e na comunicação entre processos locais, sem presumir chassi montado nem capacidades de visão, áudio autônomo, locomoção ou proteção antiqueda ainda não validadas em hardware.
 
-A primeira etapa da migração foi validada em bancada: um módulo OLED SSD1306 de 128 × 64 pixels inicializou e exibiu os olhos do Cosmo pela interface I²C de hardware da Raspberry Pi Zero W.
+A formação inicial do projeto no IEEE RAS/UEFS ocorreu em trio; a execução técnica do semestre 2026.2 (prototipagem, firmware, migração para Linux em C11, IPC, serviço `systemd`, CI e documentação) foi conduzida individualmente por Stheffanny N. Alves.
 
-- [x] Configuração do Raspberry Pi OS e acesso remoto por SSH.
-- [x] Compilação nativa da aplicação em C.
-- [x] Comunicação I²C pelo barramento `/dev/i2c-1`, endereço `0x3C`.
-- [x] Inicialização do SSD1306 e renderização dos olhos.
-- [x] Migração da lógica de animação e da interface de comandos de expressão.
-- [ ] Validar execução sem entrada padrão e inicialização automática no boot.
-- [ ] Migrar botão, sensores infravermelho e ultrassônico e integrar a lógica de percepção.
-- [ ] Validar captura do microfone INMP441 e investigar reconhecimento de voz compatível com ARMv6.
-- [ ] Integrar câmera CSI.
-- [ ] Avaliar, por meio de testes, uma arquitetura híbrida com RP2040.
+A plataforma alvo desta versão é a **Raspberry Pi Zero W** original (não a Zero 2 W: SoC `BCM2835`, `ARM1176JZF-S`, 1 núcleo a 1 GHz e 512 MB de RAM), utilizando C11 e interfaces Linux/POSIX na migração gradual das funcionalidades originalmente prototipadas em Arduino e RP2040. As placas RP2040 empregadas na prototipagem anterior eram hardware pessoal, e não dependência obrigatória ou coprocessador permanente garantido da versão Linux atual.
 
-A versão atual é um protótipo da interface visual. As funcionalidades presentes na versão RP2040 ainda não estão integralmente disponíveis nesta branch.
+## Estado do projeto
 
-## Hardware e ligação do OLED
+Atualizado em 24/12/2026.
 
-Montagem utilizada no teste de bancada:
+### Concluído / Validado em software ou bancada anterior
 
-| Sinal do módulo OLED | Pino físico da Pi Zero W | Função |
+- [x] Driver próprio em C11 para OLED SSD1306 (128 × 64) via `/dev/i2c-1`.
+- [x] Máquina de estados para 12 expressões faciais e ações de olhar/piscar.
+- [x] Comunicação IPC (`AF_UNIX` / `SOCK_DGRAM` em `/run/cosmo/control.sock`), validada em bancada anterior e coberta por testes de integração em x86-64.
+- [x] Unit `systemd` (`cosmo.service`) versionada; inicialização automática validada na instalação anterior da placa (revalidação pendente no cartão novo).
+- [x] CI no GitHub Actions com GCC/Clang, ASan/UBSan, cobertura do IPC (≥ 95% linhas / ≥ 85% branches) e Cppcheck (0 diagnósticos).
+- [x] Compilação cruzada de objetos ARMv6KZ/VFPv2 (`COMPILE_ONLY=ON`).
+
+### Pendente: requer bancada / laboratório (previsto para março de 2027)
+
+- [ ] Retomar o ambiente no novo cartão microSD (recebido em 24/12/2026 em substituição à mídia anterior, que pertencia ao líder do capítulo): gravar o Raspberry Pi OS, refazer a configuração inicial e reconstruir o hotspot Wi-Fi de manutenção (independente da conexão USB Gadget Ethernet/SSH).
+- [ ] Revalidar a unit versionada `cosmo.service` e o IPC após reinicialização completa da Raspberry Pi Zero W no cartão novo.
+- [ ] Realizar auditoria física do inventário (headers da Pi Zero W, cabo CSI da OV5647, sensores e alimentação) antes de novas compras (escopo congelado em 12/11/2026).
+- [ ] Integrar botão, sensores ultrassônico (HC-SR04), infravermelho (IR) e microfone I²S (INMP441) à versão Linux.
+- [ ] Validar captura da câmera CSI OV5647 (`libcamera` C++ vs. GStreamer) e definir sensores inferiores dedicados para proteção antiqueda determinística antes de qualquer locomoção autônoma em mesa.
+
+### Pendente: pode avançar offline (simulação, arquitetura e CI)
+
+- [ ] Investigar sysroot compatível com ARMv6/VFPv2 para linkagem cruzada completa do binário.
+- [ ] Medir custos de rasterização e transmissão do framebuffer antes de otimizar `ssd1306.c`.
+- [ ] Estruturar experimento opcional de TinyML / *sim-to-real* em modo observador (simulador + baseline clássico vs. inferência compacta em C comunicando via IPC, sem substituir camadas determinísticas de segurança).
+
+As funcionalidades da versão RP2040 ainda não estão integralmente disponíveis nesta versão Linux, e a demonstração anterior de reconhecimento de voz por palavras-chave foi executada com Vosk em notebook hospedeiro, não de forma autônoma na Raspberry Pi Zero W.
+
+## Arquitetura
+
+```mermaid
+flowchart TD
+    Terminal[Terminal / stdin] --> Core[Cosmo Core — main.c]
+    Clientes[Processos locais] --> IPC[IPC — AF_UNIX / SOCK_DGRAM]
+    IPC --> Core
+    Core --> Eyes[Expressões e animações — eyes.c]
+    Eyes --> Driver[Driver SSD1306 — ssd1306.c]
+    Driver --> Display[OLED — I2C]
+```
+
+O núcleo utiliza um único fluxo de execução, com uma máquina de estados para piscar e movimentar os olhos. A temporização é baseada no relógio monotônico do Linux. O recebimento de comandos por socket é não bloqueante, mas a atualização do display por I²C é síncrona.
+
+A aquisição e o processamento de áudio, sensores e imagens poderão ser implementados em módulos independentes, enviando eventos ao núcleo. O socket atual é um canal de controle, não um canal de transmissão contínua de áudio ou vídeo.
+
+## Hardware
+
+| Componente | Configuração atual |
+| --- | --- |
+| Raspberry Pi | Zero W original — ARMv6KZ, 32 bits, VFPv2 |
+| Display | SSD1306, 128 × 64 pixels, monocromático |
+| Interface | I²C de hardware, `/dev/i2c-1` |
+| Endereço | `0x3C` |
+| Frequência testada | 100 kHz |
+| Framebuffer | 1.024 bytes |
+
+### Ligação do OLED
+
+| Sinal | Pino físico | Função |
 | --- | ---: | --- |
-| VCC | 2 | 5 V (módulo utilizado no teste) |
+| VCC | 2 | 5 V, no módulo utilizado em bancada |
 | GND | 6 | Terra |
 | SDA | 3 | GPIO2 / SDA1 |
-| SCK (SCL) | 5 | GPIO3 / SCL1 |
+| SCL (SCK) | 5 | GPIO3 / SCL1 |
 
-**Atenção:** a alimentação em 5 V funcionou com o módulo utilizado na bancada após a correção das outras falhas. Isso não significa que todos os módulos SSD1306 exijam ou aceitem 5 V. Consulte as especificações do módulo. Os GPIOs da Raspberry Pi operam em 3,3 V e não são tolerantes a 5 V. Antes de ligar SDA e SCK à Pi, confirme que o módulo não possui pull-ups para 5 V nesses sinais (verifique o circuito e meça as linhas com o módulo alimentado e desconectado dos GPIOs). Se necessário, utilize adequação de nível lógico bidirecional apropriada para I²C.
+**Atenção:** a alimentação em 5 V corresponde ao módulo testado, não a uma especificação universal dos módulos SSD1306. Os GPIOs da Raspberry Pi operam em 3,3 V e não são tolerantes a 5 V. Verifique a alimentação permitida e os pull-ups do módulo antes de conectá-lo; se necessário, utilize adequação de nível lógico bidirecional para I²C. Desligue a placa antes de alterar as conexões e confira a orientação dos pinos físicos.
 
-Desligue a placa antes de alterar as conexões. Identifique o pino físico 1 pela marcação da PCB e pelo pinout oficial, evitando confundir numeração física com GPIO BCM ou inverter a orientação do conector.
+O driver atual controla um único display. Os dois olhos são desenhados no mesmo framebuffer; dois displays independentes ainda não são suportados.
 
-O código atual controla um endereço I²C e um framebuffer; o uso de dois olhos no mesmo display não equivale ao suporte a dois módulos OLED independentes.
+### Configuração do I²C
 
-## Configuração do Linux
-
-No Raspberry Pi OS, habilite o I²C de hardware em `/boot/firmware/config.txt`:
+No Raspberry Pi OS, habilite o controlador em `/boot/firmware/config.txt`:
 
 ```ini
 dtparam=i2c_arm=on
 dtparam=i2c_arm_baudrate=100000
 ```
 
-A frequência de 100 kHz foi a configuração utilizada durante o diagnóstico. Não mantenha um overlay `i2c-gpio` utilizando simultaneamente os GPIOs 2 e 3. Reinicie a placa após a alteração.
+Não utilize simultaneamente um overlay `i2c-gpio` nos GPIOs 2 e 3. Reinicie a placa após modificar a configuração.
 
 ```bash
 ls -l /dev/i2c-*
 pinctrl get 2-3
 ```
 
-O barramento esperado é `/dev/i2c-1`, com os GPIOs 2 e 3 associados às funções SDA1 e SCL1 (ALT0).
-
-Se houver acesso à internet, as ferramentas opcionais de diagnóstico podem ser instaladas na Raspberry:
+Se `i2c-tools` estiver instalado, o endereço pode ser investigado com o serviço Cosmo parado:
 
 ```bash
-sudo apt update
-sudo apt install i2c-tools
 i2cdetect -l
 sudo i2cdetect -y 1 0x3c 0x3d
 ```
 
-O dispositivo testado respondeu no endereço `0x3C`. O acesso ao barramento exige as permissões correspondentes; verifique o proprietário e o grupo de `/dev/i2c-1` caso ocorra erro de permissão.
-
 ## Compilação e execução
 
-Clone a branch e entre no diretório:
+Requisitos para a execução completa: Raspberry Pi OS, compilador C com suporte a C11, cabeçalhos Linux/POSIX e acesso ao barramento I²C. CMake 3.16 ou superior é opcional para a compilação nativa.
+
+Utilize a branch `linux` como referência neste fork:
 
 ```bash
 git clone -b linux https://github.com/StheffannyNAlves/Cosmo-Robot.git
 cd Cosmo-Robot
 ```
 
-### GCC (compilação nativa na Raspberry)
-
-A compilação abaixo não depende de CMake, do Pico SDK ou de bibliotecas externas para o OLED.
+### GCC na Raspberry Pi
 
 ```bash
 gcc -std=c11 -D_POSIX_C_SOURCE=200809L \
     -Wall -Wextra -Wpedantic -Iinclude \
-    src/main.c src/ssd1306.c src/eyes.c \
+    src/main.c src/ssd1306.c src/eyes.c src/ipc.c \
     -o cosmo_linux
-
-./cosmo_linux
 ```
 
 ### CMake
 
-Alternativamente, com GCC, CMake (3.16 ou superior) e um gerador de build instalados:
-
 ```bash
-cmake -S . -B build-linux
-cmake --build build-linux
-./build-linux/cosmo_linux
+cmake -S . -B build-linux -DBUILD_TESTING=OFF
+cmake --build build-linux --parallel
 ```
 
-Execute na Raspberry Pi com acesso ao dispositivo I²C. Um binário compilado nativamente em um notebook x86-64 não pode ser executado diretamente na Pi Zero W.
+O executável será gerado em `build-linux/cosmo_linux`.
 
-### Comandos de interação
+### Execução interativa
 
-Durante a execução, digite um comando por linha:
+Na Raspberry Pi, com permissão de acesso ao I²C, execute o binário correspondente ao método de compilação escolhido. Se o serviço Cosmo estiver ativo, pare-o antes para evitar que dois processos controlem o display simultaneamente.
+
+```bash
+./cosmo_linux
+# ou: ./build-linux/cosmo_linux
+```
+
+Digite um comando por linha. As animações continuam enquanto o programa aguarda comandos. Use `Ctrl+C` para solicitar o encerramento.
 
 | Tipo | Comandos |
 | --- | --- |
@@ -109,81 +146,181 @@ Durante a execução, digite um comando por linha:
 | Expressões adicionais | `E:SONOLENTO`, `E:ANIMADO`, `E:APAIXONADO`, `E:CURIOSO`, `E:ASSUSTADO`, `E:ATENTO` |
 | Ações | `A:PISCAR`, `A:ESQUERDA`, `A:DIREITA`, `A:CENTRO` |
 
-As animações espontâneas continuam enquanto o programa aguarda comandos. A implementação utiliza uma máquina de estados para piscar e movimentar os olhos, com reações temporárias e retorno ao estado normal. Pressione Ctrl+C para solicitar o encerramento e a liberação dos recursos do display.
+As reações são temporárias, com retorno à expressão normal. A entrada padrão é desativada quando chega ao fim, sem interromper o laço de animação.
+
+## Comunicação entre processos (IPC)
+
+| Propriedade | Implementação |
+| --- | --- |
+| Família | `AF_UNIX` |
+| Tipo | `SOCK_DGRAM` |
+| Recepção | Não bloqueante |
+| Formato | Um comando textual por datagrama, sem terminador NUL ou quebra de linha |
+| Tamanho máximo | 1.024 bytes por mensagem |
+| Ativação | Variável de ambiente `COSMO_IPC_PATH` |
+| Socket do serviço | `/run/cosmo/control.sock` |
+
+Mensagens vazias, acima do limite, incompatíveis com a capacidade do buffer ou contendo NUL são rejeitadas. A entrega de um datagrama não representa confirmação de processamento do comando. Não existe mecanismo de ACK no protocolo atual.
+
+Para enviar um comando ao serviço ativo, execute na Raspberry Pi como o usuário autorizado (`cosmo`, na configuração versionada):
+
+```bash
+sudo -u cosmo python3 - <<'PY'
+import socket
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+    client.sendto(b"E:FELIZ", "/run/cosmo/control.sock")
+PY
+```
+
+O Python é utilizado apenas como cliente de diagnóstico neste exemplo. O núcleo não depende dele.
+
+## Serviço systemd
+
+A configuração de referência está em [`deploy/systemd/cosmo.service`](deploy/systemd/cosmo.service). Ela utiliza o usuário `cosmo`, o grupo suplementar `i2c`, o diretório `/run/cosmo` e reinicialização em caso de falha.
+
+O executável esperado pela unit está em `/home/cosmo/Cosmo-Robot/cosmo_linux`.
+
+Na placa já configurada, consulte o estado e os logs:
+
+```bash
+systemctl cat cosmo.service
+systemctl status cosmo.service
+journalctl -u cosmo.service -n 50 --no-pager
+ls -l /run/cosmo/control.sock
+```
+
+Para interromper o serviço durante testes manuais e retomá-lo depois:
+
+```bash
+sudo systemctl stop cosmo.service
+# Realize o teste manual e encerre o executável antes de retomar o serviço.
+sudo systemctl start cosmo.service
+```
+
+A inicialização automática foi validada na configuração anterior da placa; o IPC também foi testado em execução e após reiniciar o serviço. A comparação da unit versionada com a configuração efetiva e o teste do IPC após um reboot completo da placa ainda estão pendentes. Não substitua a unit instalada sem conferir seus caminhos, permissões e drop-ins.
+
+## Testes e qualidade de software
+
+Os testes de integração do IPC utilizam sockets reais e podem ser executados em Linux x86-64 sem OLED ou Raspberry Pi.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure --no-tests=error
+```
+
+O workflow [`Linux CI`](.github/workflows/ci-linux.yml) configura as seguintes verificações:
+
+| Job | Finalidade |
+| --- | --- |
+| GCC e Clang | Compilação rigorosa e testes de integração |
+| ASan + UBSan | Detecção de problemas de memória e comportamento indefinido nos caminhos executados |
+| Code Coverage | Cobertura de linhas e ramificações do IPC, relatórios HTML e XML |
+| Static Analysis | Análise estática com Cppcheck |
+| ARMv6 Objects | Compilação cruzada e verificação dos atributos ELF |
+
+### Resultados de referência
+
+| Métrica | Resultado local | Critério de aceitação |
+| --- | ---: | ---: |
+| Testes de integração | 22/22 | Todos aprovados |
+| Cobertura de linhas do IPC | 97,7% | ≥ 95% |
+| Cobertura de funções do IPC | 100% | — |
+| Cobertura de ramificações do IPC | 91,7% | ≥ 85% |
+| Diagnósticos Cppcheck | 0 | Nenhum diagnóstico não suprimido |
+
+A cobertura refere-se a `src/ipc.c`, não à aplicação completa. Os resultados não substituem testes físicos nem garantem ausência de defeitos.
+
+### Cobertura local
+
+Com GCC e gcovr instalados:
+
+```bash
+CC=gcc cmake -S . -B build-coverage \
+    -DCMAKE_BUILD_TYPE=Debug \
+    -DBUILD_TESTING=ON -DENABLE_COVERAGE=ON
+cmake --build build-coverage --target test_ipc
+ctest --test-dir build-coverage --output-on-failure --no-tests=error
+mkdir -p build-coverage/report
+gcovr -r . build-coverage \
+    --filter 'src/ipc\.c$' \
+    --gcov-executable "$(gcc -print-prog-name=gcov)" \
+    --html-details build-coverage/report/index.html \
+    --print-summary --fail-under-line 95 --fail-under-branch 85
+```
+
+Os relatórios da CI são publicados no artefato `ipc-quality-reports` na página de [execuções do GitHub Actions](https://github.com/StheffannyNAlves/Cosmo-Robot/actions).
+
+## Compilação cruzada ARMv6
+
+A toolchain CMake seleciona o processador ARM1176JZF-S, modo ARM, VFPv2 e ABI hard-float. Com o compilador cruzado `arm-linux-gnueabihf-gcc`, binutils correspondente e cabeçalhos ARM instalados:
+
+```bash
+cmake -S . -B build-armv6-objects \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/armv6-linux.cmake \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCOMPILE_ONLY=ON -DBUILD_TESTING=OFF
+cmake --build build-armv6-objects --parallel
+
+arm-linux-gnueabihf-readelf -A \
+    build-armv6-objects/CMakeFiles/cosmo_linux.dir/src/*.o
+```
+
+Os quatro objetos foram validados localmente com os atributos ARMv6KZ, VFPv2 e hard-float.
+
+**Limitação:** `COMPILE_ONLY=ON` não produz um executável. As bibliotecas armhf da toolchain Ubuntu inspecionadas apresentam requisitos ARMv7/VFPv3. A linkagem cruzada e a execução de um binário produzido dessa maneira dependem de uma toolchain ou sysroot compatível com a Pi Zero W. Até essa validação, a compilação nativa na Raspberry Pi é a referência para execução no hardware.
+
+Os resultados da comparação entre `-O0`, `-O2`, `-O3` e `-Os` estão no [ADR-0003](docs/adr/0003-compilacao-armv6.md). O tamanho dos objetos não representa a RAM total do processo nem o desempenho em execução.
 
 ## Organização do código
 
 ```text
 .
-├── CMakeLists.txt
+├── .github/workflows/ci-linux.yml
+├── cmake/toolchains/armv6-linux.cmake
+├── deploy/systemd/cosmo.service
+├── docs/adr/
 ├── include/
 │   ├── eyes.h
+│   ├── ipc.h
 │   └── ssd1306.h
-└── src/
-    ├── main.c
-    ├── eyes.c
-    └── ssd1306.c
+├── src/
+│   ├── main.c
+│   ├── eyes.c
+│   ├── ipc.c
+│   └── ssd1306.c
+├── tests/integration/test_ipc.c
+└── CMakeLists.txt
 ```
 
-| Arquivo | Responsabilidade |
+| Módulo | Responsabilidade |
 | --- | --- |
-| `main.c` | Laço principal, máquina de estados, temporização, interpretação de comandos e encerramento. |
-| `eyes.c` | Lógica de desenho das expressões faciais. |
-| `ssd1306.c` | Acesso ao I²C em user space, inicialização do display, framebuffer e primitivas gráficas. |
-| `include/` | Interfaces públicas dos módulos. |
-| `CMakeLists.txt` | Configuração de compilação C11 e avisos do compilador. |
+| `main.c` | Laço principal, máquina de estados, temporização e interpretação de comandos. |
+| `eyes.c` | Expressões faciais e lógica gráfica. |
+| `ssd1306.c` | Inicialização do display, framebuffer, primitivas gráficas e transmissão I²C. |
+| `ipc.c` | Inicialização, recepção, validação de datagramas e encerramento do socket. |
+| `tests/integration/` | Testes automatizados do IPC. |
+| `docs/adr/` | Registros de decisões arquiteturais. |
 
-### Da versão RP2040 para Linux
+## Registro de bancada
 
-Nesta etapa, o Pico SDK foi substituído pelas interfaces do Linux e POSIX nas partes dependentes da plataforma:
+Na primeira integração do OLED, em 27/11/2026, foram investigadas falhas `EIO` e `ENXIO` envolvendo orientação dos pinos, soldagem dos headers, alimentação e comunicação I²C. Após a correção da orientação e da soldagem (com auxílio de Daniel), o módulo respondeu em `0x3C` no barramento de hardware e a aplicação passou a renderizar os olhos.
 
-| Operação | Implementação Linux |
-| --- | --- |
-| Acesso ao I²C | `open()`, `ioctl(I2C_SLAVE)`, `write()`, `close()` |
-| Temporização | `clock_gettime(CLOCK_MONOTONIC)` e `nanosleep()` |
-| Entrada de comandos | `poll()` e `read()` sobre a entrada padrão |
-| Encerramento | Tratamento de SIGINT e SIGTERM |
+A alimentação do módulo testado funcionou em 5 V, observadas as ressalvas de níveis lógicos descritas na seção de hardware. O overlay I²C por software foi utilizado apenas durante o diagnóstico.
 
-O driver SSD1306 utiliza um framebuffer de 1.024 bytes, envio em lotes de até 128 bytes de dados e verificação de erros de transferência. A aplicação permanece em um único fluxo de execução nesta etapa; threads não foram implementadas.
+## Próximos passos
 
-## Registro de bancada — 27/11/2026
+As pendências detalhadas estão organizadas em [Estado do projeto](#estado-do-projeto) conforme a dependência de acesso físico ao hardware:
 
-Durante a integração, as primeiras tentativas de inicialização retornaram erros de entrada/saída (`EIO`) e ausência de resposta no endereço (`ENXIO` no teste com I²C por software). Foram investigados o Device Tree, a associação dos GPIOs, o controlador de hardware, o driver em C e a comunicação independente da aplicação.
+- **Frente offline (imediata):** avançar na investigação de sysroot ARMv6/VFPv2 para linkagem cruzada, na medição do subsistema gráfico (`ssd1306.c`) e na estruturação do experimento opcional de TinyML / *sim-to-real* em modo observador.
+- **Frente de bancada (prevista para março de 2027):** retomar o ambiente no novo cartão microSD, revalidar `cosmo.service` e IPC após reinicialização completa, realizar a auditoria física do inventário antes de novas compras e integrar botão, sensores, microfone I²S, câmera CSI e proteção antiqueda determinística antes de qualquer locomoção autônoma em mesa ou promoção ao repositório institucional.
 
-Durante os testes de bancada, foram identificados três problemas físicos sucessivos:
+A arquitetura híbrida com RP2040 permanece uma alternativa opcional em avaliação, não uma dependência da versão Linux atual (uma divisão Pi e microcontrolador exigiria hardware dedicado e justificativa formal). O notebook é apenas ferramenta de desenvolvimento, não um componente operacional do robô.
 
-| Problema | Evidência / correção |
-| --- | --- |
-| Orientação invertida do conector | A numeração dos pinos físicos estava sendo interpretada incorretamente. A orientação foi corrigida. |
-| Falha na soldagem dos headers | Medições nos pontos dourados da PCB indicaram ausência da tensão esperada. Daniel corrigiu a soldagem; posteriormente foi confirmada a alimentação de 3,3 V nos pontos correspondentes. |
-| Alimentação do módulo OLED | O módulo usado no teste funcionou com VCC no pino físico 2 (5 V), após a correção das falhas anteriores. A compatibilidade dos níveis lógicos deve ser verificada conforme descrito acima. |
+## Referências
 
-O teste de comunicação independente do programa, por meio de Python, passou a receber ACK em `0x3C` no barramento de hardware. A aplicação em C então inicializou o display e renderizou os olhos com sucesso.
-
-O overlay de I²C por software foi utilizado apenas como experimento de diagnóstico; a versão funcional voltou ao controlador de hardware.
-
-**Lição de bancada:** antes de alterar o software, conferir orientação, alimentação, referência de terra, continuidade entre o header e a PCB e níveis lógicos. Um erro reportado pelo driver não identifica, por si só, a origem da falha.
-
-## Próxima etapa: funcionamento sem terminal
-
-O código atual trata o fim da entrada padrão sem interromper o laço de animação. O teste a realizar na bancada é:
-
-```bash
-./cosmo_linux </dev/null
-```
-
-A expectativa é que os olhos continuem se movimentando e piscando sem comandos digitados. Esse teste não equivale à inicialização automática.
-
-Após validá-lo, a proposta é configurar um serviço `systemd` que inicie o executável durante o boot e registre os logs no journal. A configuração do serviço e seu teste após reinicialização ainda estão pendentes. O terminal deverá continuar disponível como interface de diagnóstico durante o desenvolvimento.
-
-## Evolução da arquitetura
-
-A migração dos demais componentes deve preservar as regras de percepção e comportamento da versão RP2040, adaptando a aquisição de dados às interfaces do Linux.
-
-Uma arquitetura híbrida está em discussão: a Raspberry Pi Zero W poderia assumir áudio, câmera e decisões de alto nível, enquanto um RP2040 dedicado ao projeto poderia controlar periféricos e executar tarefas sensíveis à temporização. Essa alternativa ainda não foi implementada nem aprovada como arquitetura definitiva. A comparação deve considerar latência, uso de CPU e RAM, precisão dos sensores e estabilidade das animações. O notebook de desenvolvimento não é parte permanente do robô.
-
-## Referências técnicas
-
+- [Decisões arquiteturais](docs/adr/)
 - [Configuração da Raspberry Pi](https://www.raspberrypi.com/documentation/computers/configuration.html)
 - [GPIO e pinagem da Raspberry Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 - [Interface I²C em user space — Linux Kernel](https://docs.kernel.org/i2c/dev-interface.html)
