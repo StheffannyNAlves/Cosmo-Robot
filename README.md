@@ -1,27 +1,41 @@
-# Cosmo Robot — Raspberry Pi Zero W
+# Cosmo Robot (Raspberry Pi Zero W)
 
-Versão Linux do Cosmo Robot, projeto da IEEE Robotics and Automation Society (RAS) da Universidade Estadual de Feira de Santana (UEFS).
+**Fork de trabalho experimental (`StheffannyNAlves/Cosmo-Robot`)** da versão Linux do Cosmo Robot, projeto da IEEE Robotics and Automation Society (RAS) da Universidade Estadual de Feira de Santana (UEFS). As alterações desenvolvidas neste fork só são promovidas ao repositório institucional (`IEEE-RAS/Cosmo-Robot`) após validação física no hardware.
 
-O projeto realiza a migração gradual das funcionalidades originalmente desenvolvidas para o RP2040 para a Raspberry Pi Zero W (BCM2835, ARM1176JZF-S), utilizando C11 e interfaces do Linux/POSIX. A implementação atual concentra-se no controlador de expressões, nas animações e na comunicação entre processos locais.
+O Cosmo é um robô móvel de mesa interativo e progressivamente autônomo vinculado ao IEEE RAS/UEFS, inspirado funcionalmente no **Anki Cozmo** e com referência física e estrutural no **Cozmars v2 / SMARS** (Thingiverse `4910801`; cubo companheiro `4657653`). Trata-se de três projetos distintos: o Anki Cozmo é a inspiração de produto e experiência, o Cozmars é uma referência aberta de construção física e o Cosmo é uma implementação própria voltada a integrar expressão, percepção, interação, mobilidade e processamento embarcado. A base validada neste repositório concentra-se atualmente no controlador de expressões faciais, nas animações e na comunicação entre processos locais, sem presumir chassi montado nem capacidades de visão, áudio autônomo, locomoção ou proteção antiqueda ainda não validadas em hardware.
+
+A formação inicial do projeto no IEEE RAS/UEFS ocorreu em trio; a execução técnica do semestre 2026.2 (prototipagem, firmware, migração para Linux em C11, IPC, serviço `systemd`, CI e documentação) foi conduzida individualmente por Stheffanny N. Alves.
+
+A plataforma alvo desta versão é a **Raspberry Pi Zero W** original (não a Zero 2 W: SoC `BCM2835`, `ARM1176JZF-S`, 1 núcleo a 1 GHz e 512 MB de RAM), utilizando C11 e interfaces Linux/POSIX na migração gradual das funcionalidades originalmente prototipadas em Arduino e RP2040. As placas RP2040 empregadas na prototipagem anterior eram hardware pessoal, e não dependência obrigatória ou coprocessador permanente garantido da versão Linux atual.
 
 ## Estado do projeto
 
-Atualizado em 01/12/2026.
+Atualizado em 24/12/2026.
 
-- [x] Configuração da Raspberry Pi e acesso remoto por SSH.
-- [x] Comunicação I²C e renderização em um OLED SSD1306 de 128 × 64 pixels.
-- [x] Máquina de estados para expressões e animações.
-- [x] Execução sem terminal e inicialização automática via systemd.
-- [x] Comunicação IPC por Unix Domain Socket, validada inicialmente na Raspberry Pi.
-- [x] Testes de integração do IPC, sanitizers e cobertura de código.
-- [x] Análise estática local e compilação cruzada dos objetos ARMv6.
-- [ ] Validar a configuração versionada do serviço e o IPC após reinicialização completa da placa.
-- [ ] Validar a linkagem cruzada com bibliotecas compatíveis com ARMv6.
-- [ ] Investigar e otimizar o subsistema gráfico.
-- [ ] Integrar botão, sensores infravermelho e ultrassônico e microfone INMP441.
-- [ ] Avaliar reconhecimento de voz local e integração futura de câmera CSI.
+### Concluído / Validado em software ou bancada anterior
 
-As funcionalidades da versão RP2040 ainda não estão integralmente disponíveis nesta versão Linux.
+- [x] Driver próprio em C11 para OLED SSD1306 (128 × 64) via `/dev/i2c-1`.
+- [x] Máquina de estados para 12 expressões faciais e ações de olhar/piscar.
+- [x] Comunicação IPC (`AF_UNIX` / `SOCK_DGRAM` em `/run/cosmo/control.sock`), validada em bancada anterior e coberta por testes de integração em x86-64.
+- [x] Unit `systemd` (`cosmo.service`) versionada; inicialização automática validada na instalação anterior da placa (revalidação pendente no cartão novo).
+- [x] CI no GitHub Actions com GCC/Clang, ASan/UBSan, cobertura do IPC (≥ 95% linhas / ≥ 85% branches) e Cppcheck (0 diagnósticos).
+- [x] Compilação cruzada de objetos ARMv6KZ/VFPv2 (`COMPILE_ONLY=ON`).
+
+### Pendente: requer bancada / laboratório (previsto para março de 2027)
+
+- [ ] Retomar o ambiente no novo cartão microSD (recebido em 24/12/2026 em substituição à mídia anterior, que pertencia ao líder do capítulo): gravar o Raspberry Pi OS, refazer a configuração inicial e reconstruir o hotspot Wi-Fi de manutenção (independente da conexão USB Gadget Ethernet/SSH).
+- [ ] Revalidar a unit versionada `cosmo.service` e o IPC após reinicialização completa da Raspberry Pi Zero W no cartão novo.
+- [ ] Realizar auditoria física do inventário (headers da Pi Zero W, cabo CSI da OV5647, sensores e alimentação) antes de novas compras (escopo congelado em 12/11/2026).
+- [ ] Integrar botão, sensores ultrassônico (HC-SR04), infravermelho (IR) e microfone I²S (INMP441) à versão Linux.
+- [ ] Validar captura da câmera CSI OV5647 (`libcamera` C++ vs. GStreamer) e definir sensores inferiores dedicados para proteção antiqueda determinística antes de qualquer locomoção autônoma em mesa.
+
+### Pendente: pode avançar offline (simulação, arquitetura e CI)
+
+- [ ] Investigar sysroot compatível com ARMv6/VFPv2 para linkagem cruzada completa do binário.
+- [ ] Medir custos de rasterização e transmissão do framebuffer antes de otimizar `ssd1306.c`.
+- [ ] Estruturar experimento opcional de TinyML / *sim-to-real* em modo observador (simulador + baseline clássico vs. inferência compacta em C comunicando via IPC, sem substituir camadas determinísticas de segurança).
+
+As funcionalidades da versão RP2040 ainda não estão integralmente disponíveis nesta versão Linux, e a demonstração anterior de reconhecimento de voz por palavras-chave foi executada com Vosk em notebook hospedeiro, não de forma autônoma na Raspberry Pi Zero W.
 
 ## Arquitetura
 
@@ -297,12 +311,12 @@ A alimentação do módulo testado funcionou em 5 V, observadas as ressalvas de 
 
 ## Próximos passos
 
-- Validar a configuração do serviço e o IPC após reinicialização completa da Raspberry Pi.
-- Investigar um sysroot compatível e validar a linkagem cruzada.
-- Medir os custos de rasterização e transmissão do framebuffer antes de otimizar o driver SSD1306.
-- Integrar os sensores e investigar captura e reconhecimento de voz compatíveis com o hardware disponível.
+As pendências detalhadas estão organizadas em [Estado do projeto](#estado-do-projeto) conforme a dependência de acesso físico ao hardware:
 
-A arquitetura híbrida com RP2040 permanece uma alternativa em avaliação, não uma dependência da versão Linux atual. O notebook é uma ferramenta de desenvolvimento, não um componente permanente do robô.
+- **Frente offline (imediata):** avançar na investigação de sysroot ARMv6/VFPv2 para linkagem cruzada, na medição do subsistema gráfico (`ssd1306.c`) e na estruturação do experimento opcional de TinyML / *sim-to-real* em modo observador.
+- **Frente de bancada (prevista para março de 2027):** retomar o ambiente no novo cartão microSD, revalidar `cosmo.service` e IPC após reinicialização completa, realizar a auditoria física do inventário antes de novas compras e integrar botão, sensores, microfone I²S, câmera CSI e proteção antiqueda determinística antes de qualquer locomoção autônoma em mesa ou promoção ao repositório institucional.
+
+A arquitetura híbrida com RP2040 permanece uma alternativa opcional em avaliação, não uma dependência da versão Linux atual (uma divisão Pi e microcontrolador exigiria hardware dedicado e justificativa formal). O notebook é apenas ferramenta de desenvolvimento, não um componente operacional do robô.
 
 ## Referências
 
