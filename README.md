@@ -104,10 +104,10 @@ sudo i2cdetect -y 1 0x3c 0x3d
 
 Requisitos para a execução completa: Raspberry Pi OS, compilador C com suporte a C11, cabeçalhos Linux/POSIX e acesso ao barramento I²C. CMake 3.16 ou superior é opcional para a compilação nativa.
 
-Durante o desenvolvimento da feature IPC, utilize a branch `feat/linux-ipc` do fork. Após sua integração, a branch de referência será `linux`.
+Utilize a branch `linux` como referência neste fork:
 
 ```bash
-git clone -b feat/linux-ipc https://github.com/StheffannyNAlves/Cosmo-Robot.git
+git clone -b linux https://github.com/StheffannyNAlves/Cosmo-Robot.git
 cd Cosmo-Robot
 ```
 
